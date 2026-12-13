@@ -73,7 +73,10 @@ function openDays(shop, barber, dur) {
 }
 
 // ---------- envio para o WhatsApp ----------
+// celular do Brasil: o WhatsApp às vezes manda o número sem o 9 (5511 9xxxx -> 5511 xxxx); devolve o 9
+const fixBR = n => (/^55\d{10}$/.test(n) && /[6-9]/.test(n[4]) ? n.slice(0, 4) + '9' + n.slice(4) : n);
 async function send(shop, to, payload) {
+  to = fixBR(String(to));
   const body = { messaging_product: 'whatsapp', to, ...payload };
   if (MOCK) { console.log('→', to, JSON.stringify(payload)); return; }
   const r = await fetch(`${GRAPH}/${shop.phoneNumberId}/messages`, {
@@ -279,7 +282,7 @@ const server = http.createServer((req, res) => {
         for (const e of JSON.parse(body).entry || []) for (const ch of e.changes || []) {
           const v = ch.value, shop = shops[v.metadata?.phone_number_id];
           if (!shop) continue;
-          for (const m of v.messages || []) await onMessage(shop, m);
+          for (const m of v.messages || []) { console.log('Mensagem de', m.from, m.type); await onMessage(shop, m); }
         }
       } catch (err) { console.error(err); }
     });

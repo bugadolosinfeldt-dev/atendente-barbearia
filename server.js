@@ -16,13 +16,20 @@ const GRAPH = 'https://graph.facebook.com/v21.0';
 
 // ---------- barbearias (uma por arquivo em config/) ----------
 const shops = {};
-for (const f of fs.readdirSync(path.join(__dirname, 'config')).filter(f => f.endsWith('.json'))) {
-  const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', f), 'utf8'));
+// arquivos de barbearia: pasta config/ ou arquivos barbearia-*.json na raiz
+const cfgFiles = [];
+for (const dir of [path.join(__dirname, 'config'), __dirname]) {
+  if (!fs.existsSync(dir)) continue;
+  for (const f of fs.readdirSync(dir)) if (/^barbearia-.*\.json$/.test(f)) cfgFiles.push(path.join(dir, f));
+}
+for (const file of cfgFiles) {
+  const c = JSON.parse(fs.readFileSync(file, 'utf8'));
   c.avisarBarbeiro = c.avisarBarbeiro || process.env.AVISAR_BARBEIRO || '';
   shops[c.phoneNumberId] = c;
 }
 
 // ---------- agenda salva em arquivo ----------
+fs.mkdirSync(path.dirname(DATA), { recursive: true });
 let db = { bookings: [] };
 try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch {}
 const save = () => fs.writeFileSync(DATA, JSON.stringify(db, null, 1));

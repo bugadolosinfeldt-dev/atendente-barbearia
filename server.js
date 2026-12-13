@@ -34,6 +34,9 @@ let db = { bookings: [] };
 try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch {}
 const save = () => fs.writeFileSync(DATA, JSON.stringify(db, null, 1));
 
+const STATUS = { iniciado: new Date().toISOString(), barbearias: Object.keys(shops), ultimoWebhook: null, ultimaMensagem: null, ultimoErro: null, enviosOk: 0 };
+console.log('Barbearias carregadas:', Object.keys(shops));
+
 // ---------- datas no horário de Brasília (UTC-3, sem horário de verão) ----------
 const SP = 3 * 3600e3;
 const spNow = () => new Date(Date.now() - SP);                 // campos UTC = hora de Brasília
@@ -82,7 +85,8 @@ async function send(shop, to, payload) {
   const r = await fetch(`${GRAPH}/${shop.phoneNumberId}/messages`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   });
-  if (!r.ok) console.error('Erro ao enviar', r.status, await r.text());
+  if (!r.ok) { const t = await r.text(); console.error('Erro ao enviar para', to, r.status, t); STATUS.ultimoErro = { quando: new Date().toISOString(), para: to, status: r.status, resposta: t.slice(0, 500) }; }
+  else STATUS.enviosOk++;
 }
 const text = (shop, to, t) => send(shop, to, { type: 'text', text: { body: t } });
 const buttons = (shop, to, t, btns) => send(shop, to, { type: 'interactive', interactive: {
@@ -288,16 +292,20 @@ const server = http.createServer((req, res) => {
     let body = ''; req.on('data', c => body += c);
     req.on('end', async () => {
       res.writeHead(200); res.end('ok');
+      console.log('Webhook recebido:', body.slice(0, 300));
+      STATUS.ultimoWebhook = { quando: new Date().toISOString(), inicio: body.slice(0, 300) };
       try {
         for (const e of JSON.parse(body).entry || []) for (const ch of e.changes || []) {
           const v = ch.value, shop = shops[v.metadata?.phone_number_id];
-          if (!shop) continue;
-          for (const m of v.messages || []) { console.log('Mensagem de', m.from, m.type); await onMessage(shop, m); }
+          if (!shop) { console.log('Número da Meta sem barbearia cadastrada:', v.metadata?.phone_number_id); continue; }
+          if (!shop) console.log('Número da Meta sem barbearia cadastrada:', v.metadata?.phone_number_id);
+          for (const m of v.messages || []) { console.log('Mensagem de', m.from, m.type); STATUS.ultimaMensagem = { quando: new Date().toISOString(), de: m.from, tipo: m.type }; await onMessage(shop, m); }
         }
       } catch (err) { console.error(err); }
     });
     return;
   }
+  if (u.pathname === '/status') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ ...STATUS, tokenConfigurado: !!process.env.WA_TOKEN, agora: new Date().toISOString() }, null, 2)); }
   if (u.pathname === '/privacidade') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PRIVACIDADE); }
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Atendente no ar ✅');
 });

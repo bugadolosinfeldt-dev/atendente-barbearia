@@ -267,6 +267,16 @@ setInterval(async () => {
   }
 }, 60e3).unref();
 
+// ---------- política de privacidade (exigida pela Meta) ----------
+const PRIVACIDADE = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Política de Privacidade — Arthur Automacoes</title>
+<body style="font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;color:#222">
+<h1>Política de Privacidade</h1><p><b>Arthur Automacoes</b> — atendente de agendamento pelo WhatsApp para barbearias. Atualizada em 13/12/2026.</p>
+<h2>Quais dados usamos</h2><p>Quando você conversa com o WhatsApp de uma barbearia atendida por nós, usamos seu número de WhatsApp, o nome que você informa e os dados do agendamento (serviço, dia e horário).</p>
+<h2>Para que usamos</h2><p>Somente para marcar, confirmar, lembrar, remarcar ou cancelar seu horário e avisar a barbearia. Não vendemos nem compartilhamos seus dados com terceiros, além da própria barbearia e da Meta (WhatsApp), que transmite as mensagens.</p>
+<h2>Por quanto tempo</h2><p>Guardamos os agendamentos pelo tempo necessário para o atendimento da barbearia. Você pode pedir a exclusão a qualquer momento.</p>
+<h2>Seus direitos (LGPD)</h2><p>Você pode pedir acesso, correção ou exclusão dos seus dados pelo e-mail bugadolosinfeldt@gmail.com.</p>
+</body></html>`;
+
 // ---------- servidor do webhook ----------
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -288,7 +298,8 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  res.writeHead(200); res.end('Atendente no ar ✅');
+  if (u.pathname === '/privacidade') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(PRIVACIDADE); }
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Atendente no ar ✅');
 });
 if (require.main === module) server.listen(PORT, () => console.log('Atendente na porta', PORT, MOCK ? '(MOCK)' : ''));
 module.exports = { onMessage, shops, db, sessions };

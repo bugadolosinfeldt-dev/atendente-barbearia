@@ -34,7 +34,7 @@ let db = { bookings: [] };
 try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch {}
 const save = () => fs.writeFileSync(DATA, JSON.stringify(db, null, 1));
 
-const STATUS = { iniciado: new Date().toISOString(), barbearias: Object.keys(shops), ultimoWebhook: null, ultimaMensagem: null, ultimoErro: null, enviosOk: 0 };
+const STATUS = { iniciado: new Date().toISOString(), barbearias: Object.keys(shops), ultimoWebhook: null, ultimaMensagem: null, ultimoErro: null, enviosOk: 0, ultimosStatus: [] };
 console.log('Barbearias carregadas:', Object.keys(shops));
 
 // ---------- datas no horário de Brasília (UTC-3, sem horário de verão) ----------
@@ -297,6 +297,11 @@ const server = http.createServer((req, res) => {
       try {
         for (const e of JSON.parse(body).entry || []) for (const ch of e.changes || []) {
           const v = ch.value, shop = shops[v.metadata?.phone_number_id];
+          for (const st of v.statuses || []) {
+            console.log('Status', st.status, 'para', st.recipient_id, JSON.stringify(st.errors || ''));
+            STATUS.ultimosStatus.unshift({ quando: new Date().toISOString(), para: st.recipient_id, status: st.status, erros: st.errors || null });
+            STATUS.ultimosStatus.length = Math.min(STATUS.ultimosStatus.length, 6);
+          }
           if (!shop) { console.log('Número da Meta sem barbearia cadastrada:', v.metadata?.phone_number_id); continue; }
           if (!shop) console.log('Número da Meta sem barbearia cadastrada:', v.metadata?.phone_number_id);
           for (const m of v.messages || []) { console.log('Mensagem de', m.from, m.type); STATUS.ultimaMensagem = { quando: new Date().toISOString(), de: m.from, tipo: m.type }; await onMessage(shop, m); }
